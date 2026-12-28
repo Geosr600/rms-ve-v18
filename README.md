@@ -3,7 +3,7 @@
 Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
 Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
 
-Version : `18.00_station_VE_h3rv3_3.0.6.hc4` (28/12/2026)
+Version : `18.00_station_VE_h3rv3_3.0.6.hc5` (28/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
@@ -70,8 +70,8 @@ Pour « HC une fois » :
 
 | Fichier | Contenu |
 |---|---|
-| `firmware/RMS_VE_V18_HC-une-fois-4_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
-| `firmware/RMS_VE_V18_HC-une-fois-4_total.bin` | Toutes les sources, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-5_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-5_total.bin` | Toutes les sources, écran OLED |
 
 1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
 2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.
