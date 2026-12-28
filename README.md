@@ -31,7 +31,25 @@ Ce n'est pas toujours ce que l'on veut. Exemple : la voiture reste branchée tro
 
 Avec « HC une fois », la voiture peut donc rester branchée plusieurs jours et ne se charger qu'au soleil, sans avoir à changer de mode ni à supprimer la plage chaque soir.
 
-Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil, on demande une charge pour la prochaine plage : par un appui long sur le bouton, ou par la commande HTTP, depuis Home Assistant par exemple. La borne charge pendant cette plage, puis la demande s'efface. Le lendemain matin, elle est toujours en Auto et reprend la charge solaire.
+Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil, on demande une charge pour la prochaine plage : depuis Home Assistant, depuis la page d'accueil de la borne, ou par un appui long sur le bouton si vous en avez câblé un. La borne charge pendant cette plage, puis la demande s'efface. Le lendemain matin, elle est toujours en Auto et reprend la charge solaire.
+
+### Dans Home Assistant
+
+Tout remonte dans Home Assistant avec l'intégration [ha-rms-ve](https://github.com/Geosr600/ha-rms-ve), version **0.17.0** ou plus récente.
+
+**Le bouton physique n'est pas obligatoire.** Même si rien n'est câblé sur J7, « HC une fois » se demande et s'annule depuis Home Assistant.
+
+| Dans Home Assistant | À quoi ça sert | Bouton câblé nécessaire ? |
+|---|---|---|
+| Interrupteur « HC une fois demandé » | Demander ou annuler la charge pour la prochaine plage | Non |
+| « Charge HC en cours » | Savoir si la charge en heures creuses est active | Non |
+| « Charge en heures creuses » | Choisir HC une fois ou HC/HP standard | Non |
+| Fonction des GPIO 32 et 33 | Choisir bouton, LED ou rien, et l'action de chaque appui | Non, mais n'a d'effet que si un bouton ou une LED est câblé |
+| « Bouton GPIO 32 » et « Bouton GPIO 33 » | Lancer vos automatisations sur un appui court ou long | Oui |
+
+La demande est la même partout : faite sur le bouton, elle apparaît dans Home Assistant et sur la page de la borne, et inversement. L'interrupteur « HC une fois demandé » n'est disponible qu'en mode HC une fois.
+
+Après l'installation de ce programme, rechargez l'intégration pour voir apparaître les nouvelles entités.
 
 ### Heures creuses
 
