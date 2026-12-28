@@ -17,6 +17,22 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc4` (28/12/2026)
 
 Tout se règle dans la page **Paramètres > Borne VE**.
 
+### Pourquoi « HC une fois » ?
+
+Dans le fonctionnement d'origine, une borne en Auto avec une plage HC/HP charge **à chaque plage**, donc toutes les nuits où la voiture est branchée.
+
+Ce n'est pas toujours ce que l'on veut. Exemple : la voiture reste branchée trois jours et la météo annonce du soleil.
+
+| | HC/HP standard | HC une fois, sans demande |
+|---|---|---|
+| Première nuit | Charge sur le réseau | Ne charge pas |
+| Journées de soleil | Il reste peu ou rien à charger, le surplus solaire est perdu pour la voiture | Charge avec le surplus solaire |
+| Nuits suivantes | Charge encore si la batterie n'est pas pleine | Ne charge pas |
+
+Avec « HC une fois », la voiture peut donc rester branchée plusieurs jours et ne se charger qu'au soleil, sans avoir à changer de mode ni à supprimer la plage chaque soir.
+
+Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil, on demande une charge pour la prochaine plage : par un appui long sur le bouton, ou par la commande HTTP, depuis Home Assistant par exemple. La borne charge pendant cette plage, puis la demande s'efface. Le lendemain matin, elle est toujours en Auto et reprend la charge solaire.
+
 ### Heures creuses
 
 La plage horaire est celle de l'action HC/HP (GPIO 5), à régler dans la page **Actions**. Sans elle, aucune charge en heures creuses.
