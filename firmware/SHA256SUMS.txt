@@ -1,0 +1,2 @@
+739923e9bcfbd7592231c834e7a156b8f3ffaacf4e9357b80ad3851b07d0e37f  RMS_VE_V18_HC-une-fois-4_ShellyPro_OLED.bin
+2d580efcba23b20107c434d556d293f72eeb8ba899cd800bbf6d5cfa8261f83f  RMS_VE_V18_HC-une-fois-4_total.bin

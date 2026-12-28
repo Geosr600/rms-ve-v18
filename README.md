@@ -1,0 +1,74 @@
+# RMS VE sur base V18
+
+Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
+Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
+
+Version : `18.00_station_VE_h3rv3_3.0.6.hc4` (28/12/2026)
+
+> **Version non officielle, en cours d'essai.**
+> - Les fonctions ajoutées ont été testées en simulation.
+> - Le programme tourne sur une borne réelle, mais une vraie nuit de charge complète n'est pas encore validée.
+> - Une borne de recharge travaille sur le 230 V. Vous l'utilisez sous votre responsabilité.
+
+## Ce qui est ajouté
+
+- **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
+- **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
+- **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
+
+Tout se règle dans la page **Paramètres > Borne VE**.
+
+### Heures creuses
+
+La plage horaire est celle de l'action HC/HP (GPIO 5), à régler dans la page **Actions**. Sans elle, aucune charge en heures creuses.
+
+| Mode | Comportement en Auto |
+|---|---|
+| HC une fois (par défaut) | La plage ne sert que si elle a été demandée. La demande s'efface à la fin de la plage. |
+| HC/HP standard | Fonctionnement d'origine : la borne charge à chaque plage. |
+
+Pour « HC une fois » :
+
+- au début de la plage, la borne passe en mode Auto et charge au courant réglé pour le mode Manuel ;
+- passer la borne en Arrêt pendant cette charge annule la demande ;
+- la demande est conservée après une coupure de courant.
+
+## Installer
+
+| Fichier | Contenu |
+|---|---|
+| `firmware/RMS_VE_V18_HC-une-fois-4_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-4_total.bin` | Toutes les sources, écran OLED |
+
+1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
+2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.
+3. Débranchez la voiture.
+4. Envoyez le fichier par la page **Paramètres > OTA** de la borne.
+
+Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les sommes de contrôle sont dans `firmware/SHA256SUMS.txt`.
+
+## À savoir avant d'installer
+
+- **Écran tactile exclu.** Il utilise le GPIO 13, qui commande le relais de charge. La compilation est refusée si on l'active.
+- **Page Terminal sans mot de passe (port 81).** Sa commande `configuration` affiche les réglages, dont le mot de passe WiFi. N'exposez jamais la borne sur Internet. Pour retirer cette page, mettez `OPT_TERMINAL` à 0 et recompilez.
+
+## Commandes HTTP ajoutées
+
+| Adresse | Effet |
+|---|---|
+| `/setNuit?on=1` ou `on=0` | Demande ou annule « HC une fois » |
+| `/setNuit?mode=1` ou `mode=0` | HC une fois, ou HC/HP standard |
+| `/setJ7?gpio=33&f=1&court=1&long=3` | Règle un GPIO de J7 |
+
+Sans argument, ces adresses renvoient les réglages. Les mêmes valeurs figurent dans `/data`.
+
+## Auteurs et licence
+
+- Routeur solaire RMS : **F1ATB**, <https://f1atb.fr>
+- Station VE et carte : **H3rv3** et les contributeurs cités dans le code (MC, HP, JCM, etc.)
+- Code de charge d'origine : **Pedro Neves (PowerCircuits)**
+- Portage sur la V18, « HC une fois », bouton et LED J7 : **Geosr600**, décembre 2026
+
+Les modifications sont marquées dans le code : `GB01` (bouton et LED), `GB02` (portage et options), `GB03` (heures creuses). L'historique complet est dans `RMS_VE_V18/About.h` et `RMS_VE_V18/RMS_VE_V18.ino`.
+
+Licence : **GNU AGPL v3 ou ultérieure**, comme le programme d'origine. Voir [LICENSE](LICENSE). Les fichiers `OneWire` gardent leur propre licence, indiquée en tête de `OneWire.cpp`.

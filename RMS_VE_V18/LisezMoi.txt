@@ -1,0 +1,9 @@
+Modification pour afficher dans les données brutes de:
+JS_Brute.h
+  S+='<tr><td>Mémoire plus grand bloc libre :</td><td>'+message[15]+' octet</td></tr>'; //MC003
+  S+="<tr><td>Nombre d'interruptions en 15ms du Gradateur (signal Zc) : Filtrés/Brutes :</td><td>"+message[16]+'</td></tr>';
+  S+='<tr><td>Synchronisation au Secteur ou asynchrone horloge ESP32</td><td>'+message[17]+'</td></tr>';
+  let Stemp=message[18];
+  if (message[18]>0) Stemp +='<span class="fsize10">' + message[19] +'</span>'; //MC003
+Server.ino
+	S += String(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)) + RS;  // MC003
