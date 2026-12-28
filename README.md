@@ -3,7 +3,7 @@
 Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
 Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
 
-Version : `18.00_station_VE_h3rv3_3.0.6.hc5` (28/12/2026)
+Version : `18.00_station_VE_h3rv3_3.0.6.hc6` (28/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
@@ -12,7 +12,7 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc5` (28/12/2026)
 ## Ce qui est ajouté
 
 - **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
-- **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
+- **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Le bouton peut être un simple **bouton poussoir** (contact au GND) ou un bouton tactile TTP223. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
 - **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
 
 Tout se règle dans la page **Paramètres > Borne VE**.
@@ -35,7 +35,7 @@ Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil,
 
 ### Dans Home Assistant
 
-Tout remonte dans Home Assistant avec l'intégration [ha-rms-ve](https://github.com/Geosr600/ha-rms-ve), version **0.17.0** ou plus récente.
+Tout remonte dans Home Assistant avec l'intégration [ha-rms-ve](https://github.com/Geosr600/ha-rms-ve), version **0.17.0** ou plus récente. Pour choisir le bouton poussoir depuis Home Assistant, il faut la **0.18.0**.
 
 **Le bouton physique n'est pas obligatoire.** Même si rien n'est câblé sur J7, « HC une fois » se demande et s'annule depuis Home Assistant.
 
@@ -70,8 +70,8 @@ Pour « HC une fois » :
 
 | Fichier | Contenu |
 |---|---|
-| `firmware/RMS_VE_V18_HC-une-fois-5_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
-| `firmware/RMS_VE_V18_HC-une-fois-5_total.bin` | Toutes les sources, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-6_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-6_total.bin` | Toutes les sources, écran OLED |
 
 1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
 2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.
@@ -91,7 +91,7 @@ Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les s
 |---|---|
 | `/setNuit?on=1` ou `on=0` | Demande ou annule « HC une fois » |
 | `/setNuit?mode=1` ou `mode=0` | HC une fois, ou HC/HP standard |
-| `/setJ7?gpio=33&f=1&court=1&long=3` | Règle un GPIO de J7 |
+| `/setJ7?gpio=33&f=6&court=1&long=3` | Règle un GPIO de J7 (ici, un bouton poussoir). Valeurs dans [docs/cablage-J7.md](docs/cablage-J7.md) |
 
 Sans argument, ces adresses renvoient les réglages. Les mêmes valeurs figurent dans `/data`.
 

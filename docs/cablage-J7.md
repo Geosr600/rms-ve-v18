@@ -16,6 +16,23 @@ Pour la carte H3rv3 **v2.2**. Coupez l'alimentation avant de câbler.
 
 Le 3,3 V se prend sur la **broche 1 de J4 ou de J12**.
 
+Pour le bouton, choisissez **un** des deux types ci-dessous.
+
+## Bouton poussoir
+
+Un bouton ordinaire à deux fils, qui ferme le contact pendant l'appui (normalement ouvert).
+
+| Bouton | Où le relier |
+|---|---|
+| Un fil | GPIO 33 (J7 broche 3) |
+| L'autre fil | GND (J7 broche 2) |
+
+Le sens est sans importance. Il ne faut ni 3,3 V ni résistance.
+
+> Ne choisissez jamais une fonction LED sur le GPIO du bouton poussoir : un appui mettrait la sortie en court-circuit. Une résistance de 1000 ohms en série sur le fil du GPIO protège de cette erreur, sans gêner le bouton.
+
+Fonction à choisir : **Bouton poussoir (contact au GND)**. Elle existe à partir de la version `.hc6`. Pour la choisir depuis Home Assistant, il faut l'intégration 0.18.0 ou plus récente.
+
 ## Bouton tactile TTP223
 
 | TTP223 | Où le relier |
@@ -25,6 +42,8 @@ Le 3,3 V se prend sur la **broche 1 de J4 ou de J12**.
 | I/O | Résistance de 1000 ohms, puis GPIO 33 (J7 broche 3) |
 
 La résistance protège la carte si une fonction LED est choisie par erreur sur ce GPIO.
+
+Fonction à choisir : **Bouton tactile TTP223**.
 
 ## LED
 
@@ -39,11 +58,12 @@ Câblez d'abord, puis choisissez la fonction dans **Paramètres > Borne VE** et 
 | Valeur `f` | Fonction |
 |---|---|
 | 0 | Rien |
-| 1 | Bouton |
+| 1 | Bouton tactile TTP223 |
 | 2 | LED : HC une fois demandé |
 | 3 | LED : voiture en charge |
 | 4 | LED : voiture branchée |
 | 5 | LED : erreur |
+| 6 | Bouton poussoir (contact au GND) |
 
 | Valeur `court` ou `long` | Action du bouton |
 |---|---|

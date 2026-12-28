@@ -7,15 +7,17 @@
 // Chaque gpio reçoit une fonction, réglée dans la page Paramètres, depuis Home Assistant ou par /setJ7?gpio=32&f=1,
 // et gardée en mémoire (NVS) :
 //   0 = rien (réglage d'origine)
-//   1 = bouton tactile TTP223
+//   1 = bouton tactile TTP223 (sortie à 3,3V pendant l'appui)
 //   2 = LED allumée quand « HC une fois » est demandé
 //   3 = LED allumée quand la voiture charge
 //   4 = LED allumée quand une voiture est branchée
 //   5 = LED allumée quand la borne est en erreur
+//   6 = bouton poussoir, simple contact entre le gpio et GND (gpio à 0V pendant l'appui)
 //
 // Câblage, à faire avant de choisir la fonction :
 //   TTP223 : VCC -> 3,3V (J4 ou J12 broche 1, PAS le 5V de J7), GND -> J7 broche 2,
 //            I/O -> résistance 1000 ohms -> gpio (protège si une fonction LED est choisie par erreur)
+//   Poussoir : un fil sur le gpio, l'autre sur GND, sans résistance ni 3,3V. Le sens est sans importance.
 //   LED    : gpio -> résistance 330 à 1000 ohms -> anode (+), cathode (-) -> GND
 //   J7     : broche 3 = gpio 33, broche 4 = gpio 32
 //
@@ -36,6 +38,7 @@
 // Les 4 LEDs de la carte ne sont pas modifiées.
 
 #include <Preferences.h>
+#include <esp_timer.h>
 
 const int J7_RIEN = 0;
 const int J7_BOUTON = 1;
@@ -43,7 +46,8 @@ const int J7_LED_NUIT = 2;
 const int J7_LED_CHARGE = 3;
 const int J7_LED_BRANCHEE = 4;
 const int J7_LED_ERREUR = 5;
-const int J7_FONCTION_MAX = 5;
+const int J7_POUSSOIR = 6;
+const int J7_FONCTION_MAX = 6;
 
 const int APPUI_HA_SEUL = 0;
 const int APPUI_COUPER = 1;
@@ -53,7 +57,7 @@ const int APPUI_MAX = 3;
 
 const unsigned long BTN_ANTI_REBOND = 50;     // ms
 const unsigned long BTN_APPUI_LONG = 2000;    // ms
-const unsigned long BTN_TROU_MAX = 300;       // ms : si la boucle a été bloquée plus longtemps, l'appui en cours est ignoré
+const uint64_t BTN_PERIODE = 10000;           // µs : les boutons sont lus à part, même quand la boucle est occupée
 const unsigned long NUIT_FIN = 30000;         // ms : la plage doit rester OFF ce temps pour que la nuit soit finie
 const unsigned long HC_ATTENTE_HEURE = 20000;  // attente après la mise à l'heure avant de croire la plage HC/HP
 
@@ -66,25 +70,28 @@ unsigned long nuitPlageOn = 0;   // dernière fois où la plage était ON, ou l'
 struct BrocheJ7 {
   int gpio;
   const char *cle;          // clé en mémoire NVS
-  int fonction;
+  volatile int fonction;
   bool brut;                // dernière lecture
   bool stable;              // état après anti-rebond
   bool traite;              // l'appui en cours a déjà été traité ou doit être ignoré
   unsigned long change;     // dernier changement de la lecture
   unsigned long debut;      // début de l'appui
-  unsigned long lecture;    // dernière lecture
   const char *cleCourt;     // clés en mémoire NVS des actions du bouton
   const char *cleLong;
   int actionCourt;
   int actionLong;
   uint32_t nbCourt;         // appuis comptés depuis le démarrage
   uint32_t nbLong;
+  volatile uint32_t vuCourt;  // appuis vus par la lecture, avant que la boucle les traite
+  volatile uint32_t vuLong;
 };
 BrocheJ7 brochesJ7[2] = {
-  { 32, "g32", 0, false, true, true, 0, 0, 0, "c32", "l32", APPUI_COUPER, APPUI_NUIT, 0, 0 },
-  { 33, "g33", 0, false, true, true, 0, 0, 0, "c33", "l33", APPUI_COUPER, APPUI_NUIT, 0, 0 }
+  { 32, "g32", 0, false, true, true, 0, 0, "c32", "l32", APPUI_COUPER, APPUI_NUIT, 0, 0, 0, 0 },
+  { 33, "g33", 0, false, true, true, 0, 0, "c33", "l33", APPUI_COUPER, APPUI_NUIT, 0, 0, 0, 0 }
 };
 bool j7Disponible = false;
+esp_timer_handle_t minuterieJ7 = NULL;
+portMUX_TYPE verrouJ7 = portMUX_INITIALIZER_UNLOCKED;
 
 bool EcritJ7(const char *cle, int valeur) {
   Preferences memoire;
@@ -141,21 +148,71 @@ bool GestionNuit(bool plage) {
   return active;
 }
 
+bool EstBoutonJ7(int f) {
+  return f == J7_BOUTON || f == J7_POUSSOIR;
+}
+
+// Appelée toutes les 10 ms. Compte les appuis ; leurs actions sont faites par la boucle, dans Gestion_Bouton_LED
+void LireBouton(int i, unsigned long t) {
+  BrocheJ7 &b = brochesJ7[i];
+  bool lu = digitalRead(b.gpio) == (b.fonction == J7_POUSSOIR ? LOW : HIGH);  // true = appuyé
+  if (lu != b.brut) {
+    b.brut = lu;
+    b.change = t;
+  }
+  if (b.brut != b.stable && t - b.change >= BTN_ANTI_REBOND) {
+    b.stable = b.brut;
+    if (b.stable) {
+      b.debut = b.change;
+      b.traite = false;
+    } else if (!b.traite) {
+      b.traite = true;
+      b.vuCourt = b.vuCourt + 1;
+    }
+  }
+  if (b.stable && b.brut && !b.traite && t - b.debut >= BTN_APPUI_LONG) {
+    b.traite = true;
+    b.vuLong = b.vuLong + 1;
+  }
+}
+
+void LireBoutons(void *) {
+  portENTER_CRITICAL(&verrouJ7);
+  for (int i = 0; i < 2; i++) {
+    if (EstBoutonJ7(brochesJ7[i].fonction)) LireBouton(i, millis());
+  }
+  portEXIT_CRITICAL(&verrouJ7);
+}
+
 void AppliqueFonctionJ7(int i, int f) {
   BrocheJ7 &b = brochesJ7[i];
-  b.fonction = f;
-  if (f == J7_BOUTON) {
-    pinMode(b.gpio, INPUT_PULLDOWN);  // Reste au repos si le TTP223 est débranché
+  portENTER_CRITICAL(&verrouJ7);
+  b.fonction = J7_RIEN;  // Pas de lecture pendant le changement
+  portEXIT_CRITICAL(&verrouJ7);
+  if (EstBoutonJ7(f)) {
+    pinMode(b.gpio, f == J7_POUSSOIR ? INPUT_PULLUP : INPUT_PULLDOWN);  // Reste au repos si le bouton est débranché
     b.brut = false;
-    b.stable = true;                  // Il faut un relâchement avant le premier appui
+    b.stable = true;  // Il faut un relâchement avant le premier appui
     b.traite = true;
-    b.lecture = b.change = millis();
+    b.change = millis();
+    b.vuCourt = b.nbCourt;
+    b.vuLong = b.nbLong;
+    if (minuterieJ7 == NULL) {
+      esp_timer_create_args_t reglage = {};
+      reglage.callback = LireBoutons;
+      reglage.name = "J7";
+      reglage.skip_unhandled_events = true;
+      if (esp_timer_create(&reglage, &minuterieJ7) == ESP_OK) esp_timer_start_periodic(minuterieJ7, BTN_PERIODE);
+    }
   } else if (f >= J7_LED_NUIT) {
     pinMode(b.gpio, OUTPUT);
     digitalWrite(b.gpio, LOW);
   } else {
     pinMode(b.gpio, INPUT);
   }
+  portENTER_CRITICAL(&verrouJ7);
+  b.fonction = f;
+  portEXIT_CRITICAL(&verrouJ7);
 }
 
 void Init_Bouton_LED() {
@@ -192,38 +249,20 @@ void ActionBouton(int action) {
   }
 }
 
-void LireBouton(int i, unsigned long t) {
-  BrocheJ7 &b = brochesJ7[i];
-  bool lu = digitalRead(b.gpio);
-  if (t - b.lecture > BTN_TROU_MAX) b.traite = true;  // Durée d'appui inconnue
-  b.lecture = t;
-  if (lu != b.brut) {
-    b.brut = lu;
-    b.change = t;
-  }
-  if (b.brut != b.stable && t - b.change >= BTN_ANTI_REBOND) {
-    b.stable = b.brut;
-    if (b.stable) {
-      b.debut = b.change;
-      b.traite = false;
-    } else if (!b.traite) {
-      b.traite = true;
-      b.nbCourt++;
-      ActionBouton(b.actionCourt);
-    }
-  }
-  if (b.stable && b.brut && !b.traite && t - b.debut >= BTN_APPUI_LONG) {
-    b.traite = true;
-    b.nbLong++;
-    ActionBouton(b.actionLong);
-  }
-}
-
 void Gestion_Bouton_LED() {
   if (!j7Disponible) return;
   for (int i = 0; i < 2; i++) {
     BrocheJ7 &b = brochesJ7[i];
-    if (b.fonction == J7_BOUTON) LireBouton(i, millis());
+    if (EstBoutonJ7(b.fonction)) {
+      while (b.nbCourt != b.vuCourt) {
+        b.nbCourt++;
+        ActionBouton(b.actionCourt);
+      }
+      while (b.nbLong != b.vuLong) {
+        b.nbLong++;
+        ActionBouton(b.actionLong);
+      }
+    }
     if (b.fonction == J7_LED_NUIT) digitalWrite(b.gpio, demandeNuit);
     if (b.fonction == J7_LED_CHARGE) digitalWrite(b.gpio, RelaisChargeOn);
     if (b.fonction == J7_LED_BRANCHEE) digitalWrite(b.gpio, state == 'B' || state == 'C');
@@ -231,12 +270,13 @@ void Gestion_Bouton_LED() {
   }
 }
 
-// Champs ajoutés à /data. -1 = gpio déjà utilisé par le RMS (source UxI, sonde, écran...)
+// Champs ajoutés à /data. J7_max = dernière fonction connue de ce programme. -1 = gpio déjà utilisé par le RMS (source UxI, sonde, écran...)
 String JsonJ7() {
   String json = "\"demandeNuit\":" + String(demandeNuit ? 1 : 0)
                 + ",\"modeHC\":" + String(hcUneFois ? 1 : 0)
                 + ",\"nuitEnCours\":" + String(nuitActive ? 1 : 0)
-                + ",\"plageNuit\":" + String(plageNuit ? 1 : 0);
+                + ",\"plageNuit\":" + String(plageNuit ? 1 : 0)
+                + ",\"J7_max\":" + String(J7_FONCTION_MAX);
   for (int i = 0; i < 2; i++) {
     BrocheJ7 &b = brochesJ7[i];
     String nom = ",\"J7_" + String(b.gpio);

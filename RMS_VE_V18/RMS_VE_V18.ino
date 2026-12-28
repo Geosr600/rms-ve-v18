@@ -4,7 +4,7 @@
 #include "Options_compilation.h"  // GB02 choix des sources de mesure et des écrans
 #define VersionCompileMC 17 // MC pour gérer la mise à jour du fichier paramètres de la borneVE dans le fichier "parborneve.json"
 #ifndef bridage
- #define Version "18.00_station_VE_h3rv3_3.0.6.hc5" // sans option bridage
+ #define Version "18.00_station_VE_h3rv3_3.0.6.hc6" // sans option bridage
 #else
  #define Version "18.00_station_VE_h3rv3_3.0.6.brid" //avec ajouts bridage JCM (versions 3.0.brid)
 #endif
