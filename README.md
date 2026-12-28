@@ -7,7 +7,6 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc4` (28/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
-> - Le programme tourne sur une borne réelle, mais une vraie nuit de charge complète n'est pas encore validée.
 > - Une borne de recharge travaille sur le 230 V. Vous l'utilisez sous votre responsabilité.
 
 ## Ce qui est ajouté
