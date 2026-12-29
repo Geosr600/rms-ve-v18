@@ -408,6 +408,11 @@ void handleAjaxHisto48h() {  // Envoi Historique de 50h (600points) toutes les 5
   envoi.Histo48h();
   envoi.Vide();
 }
+#if OPT_OTA_IDE  // GB04 sans adresse en .local, la page Brute n'affiche pas la ligne
+#define NOM_LOCAL hostname
+#else
+#define NOM_LOCAL ""
+#endif
 void handleAjaxESP32() {  // Envoi des dernières infos sur l'ESP32
   IT10ms = 0;
   IT10ms_in = 0;
@@ -421,11 +426,11 @@ void handleAjaxESP32() {  // Envoi des dernières infos sur l'ESP32
   if (ESP32_Type == 10) {
     acces = " " + RS + " " + RS + " ";
     Mac = Ethernet.macAddress();
-    adr = Ethernet.localIP().toString() + US + hostname + US + "" + RS + Ethernet.gatewayIP().toString() + RS + Ethernet.subnetMask().toString();
+    adr = Ethernet.localIP().toString() + US + NOM_LOCAL + US + "" + RS + Ethernet.gatewayIP().toString() + RS + Ethernet.subnetMask().toString();
   } else {
     acces = WiFi.RSSI() + RS + WiFi.BSSIDstr() + RS + WiFi.channel();
     Mac = WiFi.macAddress();
-    adr = WiFi.localIP().toString() + US + hostname + US + WiFi.globalIPv6().toString() + RS + WiFi.gatewayIP().toString() + RS + WiFi.subnetMask().toString();
+    adr = WiFi.localIP().toString() + US + NOM_LOCAL + US + WiFi.globalIPv6().toString() + RS + WiFi.gatewayIP().toString() + RS + WiFi.subnetMask().toString();
   }
   S += String(H) + RS + String(ESP32_Type) + RS + acces + RS + Mac + RS + ssid + RS + adr;
   S += RS + coeur0 + RS + coeur1 + RS + "inutil" + RS;

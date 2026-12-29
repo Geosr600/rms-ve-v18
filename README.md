@@ -3,10 +3,11 @@
 Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
 Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
 
-Version : `18.00_station_VE_h3rv3_3.0.6.hc7` (29/12/2026)
+Version : `18.00_station_VE_h3rv3_3.0.6.hc8` (30/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
+> - La `.hc8` a été vérifiée en simulation, pas encore sur une vraie borne.
 > - Une borne de recharge travaille sur le 230 V. Vous l'utilisez sous votre responsabilité.
 
 ## Ce qui est ajouté
@@ -14,7 +15,7 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc7` (29/12/2026)
 - **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
 - **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Le bouton peut être un simple **bouton poussoir** (contact au GND) ou un bouton tactile TTP223. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
 - **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
-- **Moins de RAM utilisée** (`.hc7`) : voir [plus bas](#mémoire-ram).
+- **Moins de RAM utilisée** (`.hc7` et `.hc8`) : voir [plus bas](#mémoire-ram).
 
 Tout se règle dans la page **Paramètres > Borne VE**.
 
@@ -69,30 +70,31 @@ Pour « HC une fois » :
 
 ### Mémoire RAM
 
-La `.hc7` n'ajoute pas de fonction. Elle réduit la RAM utilisée par l'ESP32 :
+Les versions `.hc7` et `.hc8` n'ajoutent pas de fonction. Elles réduisent la RAM utilisée par l'ESP32, dans les deux fichiers fournis :
 
 | Changement | Shelly Pro | Total |
 |---|---|---|
-| Le graphique 48 h de l'accueil est envoyé par petits blocs, au lieu d'être préparé en entier en mémoire. Les données sont identiques. | Oui | Oui |
-| La mémoire des historiques n'est réservée que pour les actions actives et les sondes de température présentes. | Oui | Oui |
-| La tâche de lecture de la mesure réserve 6 000 octets au lieu de 10 000. | Oui | Non |
-| L'envoi du programme par WiFi depuis l'IDE Arduino et l'adresse en `.local` sont retirés. | Oui | Non, ils sont conservés |
+| Le graphique 48 h de l'accueil est envoyé par petits blocs, au lieu d'être préparé en entier en mémoire. Les données sont identiques. | `.hc7` | `.hc7` |
+| La mémoire des historiques n'est réservée que pour les actions actives et les sondes de température présentes. | `.hc7` | `.hc7` |
+| La tâche de lecture de la mesure réserve 6 000 octets au lieu de 10 000 si la source est le Shelly Pro. Les autres sources gardent 10 000 octets. | `.hc7` | `.hc8` |
+| L'envoi du programme par WiFi depuis l'IDE Arduino et l'adresse en `.local` sont retirés. Pour les remettre : `OPT_OTA_IDE`, voir [docs/compilation.md](docs/compilation.md). | `.hc7` | `.hc8` |
+| La connexion sécurisée d'Enphase n'est créée que si cette source est utilisée. | `.hc8` | `.hc8` |
 
-Mesures de la version **Shelly Pro**, faites **en simulation et sans WiFi** :
+RAM libre au repos, mesurée **en simulation et sans WiFi** :
 
-| | `.hc6` | `.hc7` |
-|---|---|---|
-| RAM libre | environ 111 Ko | environ 137 Ko |
-| RAM libre au plus bas | environ 52 Ko | environ 120 Ko |
+| | `.hc6` | `.hc7` | `.hc8` |
+|---|---|---|---|
+| Shelly Pro | environ 111 Ko | environ 137 Ko | voir ci-dessous |
+| Total | non mesurée | environ 134 Ko | environ 150 Ko |
 
-Les valeurs sur une vraie borne seront différentes. Ces chiffres ne valent pas pour la version totale : elle n'a pas été mesurée et ne profite que des deux premiers changements.
+Les deux lignes viennent d'essais différents : comparez les versions entre elles, pas les deux fichiers. Dans le même essai que la version totale, la `.hc8` Shelly Pro laisse environ 154 Ko. Les valeurs sur une vraie borne seront différentes.
 
 ## Installer
 
 | Fichier | Contenu |
 |---|---|
-| `firmware/RMS_VE_V18_HC-une-fois-7_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED. Sans envoi depuis l'IDE Arduino ni adresse en `.local` |
-| `firmware/RMS_VE_V18_HC-une-fois-7_total.bin` | Toutes les sources, écran OLED. Avec envoi depuis l'IDE Arduino et adresse en `.local` |
+| `firmware/RMS_VE_V18_HC-une-fois-8_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-8_total.bin` | Toutes les sources, écran OLED |
 
 1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
 2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.

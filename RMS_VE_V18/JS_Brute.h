@@ -146,7 +146,7 @@ function LoadDataESP32() {
                 S+='<tr><td>Adresse MAC ESP32 :</td><td>'+message[5]+'</td></tr>';
                 let LesIP=message[7].split(US);
                 S+='<tr><td>Adresse IP<small>V4</small> ESP32 :</td><td><a href="http://'+LesIP[0]+'">'+LesIP[0]+'</a></td></tr>';
-                S+='<tr><td>Adresse IP .local ESP32 :</td><td><a href="http://'+LesIP[1]+'.local">'+LesIP[1]+'.local</a></td></tr>';
+                if (LesIP[1] !="") S+='<tr><td>Adresse IP .local ESP32 :</td><td><a href="http://'+LesIP[1]+'.local">'+LesIP[1]+'.local</a></td></tr>';
                 if (LesIP[2] !=""){
                     S+='<tr><td>Adresse IP<small>V6</small> ESP32 :</td><td><small><a href="http://['+LesIP[2]+']">['+LesIP[2]+']</a></small></td></tr>';
                 }

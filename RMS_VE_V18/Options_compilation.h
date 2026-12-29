@@ -49,7 +49,7 @@
 #define OPT_ECRAN_LCD      0   // Jamais sur la borne : cet écran utilise le gpio 13, celui du relais de charge
 #define OPT_ECRAN_OLED     1
 #define OPT_TERMINAL       1
-#define OPT_OTA_IDE        1
+#define OPT_OTA_IDE        0   // Comme ci-dessus : mettre 1 pour l'envoi depuis l'IDE Arduino et l'adresse en .local
 #endif
 
 // ***********************************************************

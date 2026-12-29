@@ -4,7 +4,7 @@
 #include "Options_compilation.h"  // GB02 choix des sources de mesure et des écrans
 #define VersionCompileMC 17 // MC pour gérer la mise à jour du fichier paramètres de la borneVE dans le fichier "parborneve.json"
 #ifndef bridage
- #define Version "18.00_station_VE_h3rv3_3.0.6.hc7" // sans option bridage
+ #define Version "18.00_station_VE_h3rv3_3.0.6.hc8" // sans option bridage
 #else
  #define Version "18.00_station_VE_h3rv3_3.0.6.brid" //avec ajouts bridage JCM (versions 3.0.brid)
 #endif
@@ -15,7 +15,7 @@
 #define PIN4 25          // bottom led   // HP EVSE moved from solar_charger
 #define PIN5 13          // relay
 #define HOSTNAME "RMS-ESP32-"
-#define DateVersion "28/12/2026"  // ESP_ARD MC gérer la date de version du firmware
+#define DateVersion "30/12/2026"  // ESP_ARD MC gérer la date de version du firmware
 
 /*
   PV Router / Routeur Photovoltaïque
@@ -104,8 +104,10 @@
 #include <esp_wifi.h> // SR19 2026 / accès couche IDF Espressif (bas niveau) pour WPS depuis gestionnaire ESP32 en 3.3.6+
 #include <WiFiClientSecure.h>
 #include <WebServer.h>
-#if OPT_OTA_IDE  // GB04
+#if OPT_OTA_IDE || OPT_SRC_ENPHASE  // GB04 Enphase cherche sa passerelle par mDNS
 #include <ESPmDNS.h>
+#endif
+#if OPT_OTA_IDE  // GB04
 #include <ArduinoOTA.h>    //Modification On The Air
 #endif  // GB04
 #include <PubSubClient.h>  //Librairie pour la gestion Mqtt
@@ -654,7 +656,13 @@ bool Discovered = false;
 //WIFI
 int16_t WIFIbug = 0;
 int16_t ComSurv = 6;  //Timeout sans Wifi par pas de 30s
-WiFiClientSecure clientSecu;
+#if OPT_SRC_ENPHASE  // GB04 Ne sert qu'à Enphase : créé à la première utilisation
+WiFiClientSecure &ClientEnphase() {
+  static WiFiClientSecure *client = new WiFiClientSecure;
+  return *client;
+}
+#define clientSecu ClientEnphase()
+#endif
 String Liste_AP = "";
 uint8_t bestBSSID[6];  //Meilleur en dBm adresse MAC
 
@@ -824,6 +832,15 @@ void WiFiEvent(WiFiEvent_t event, arduino_event_info_t info) {  //SR19 3.3.6+
     default:  //SR19
       break;  //SR19
   }           //SR19
+}
+
+// GB04 Lien vers l'adresse en .local, seulement si elle existe
+String LienLocal(const char *avant) {
+#if OPT_OTA_IDE
+  return avant + ("<a href='http://" + hostname + ".local' >" + hostname + ".local</a>");
+#else
+  return "";
+#endif
 }
 
 // SETUP
@@ -1069,7 +1086,7 @@ void setup() {
 
     if (WiFi.status() == WL_CONNECTED && ModeReseau < 2) {
       RMS_IP[0] = String2IP(WiFi.localIP().toString());
-      StockMessage("Connecté par WiFi, addresse IP : " + WiFi.localIP().toString() + " or <a href='http://" + hostname + ".local' >" + hostname + ".local</a>");
+      StockMessage("Connecté par WiFi, addresse IP : " + WiFi.localIP().toString() + LienLocal(" or "));
     } else {
       /*** WPS SETUP ***/      //SR19
       WiFi.mode(WIFI_AP_STA);  //SR19 3.3.6+
@@ -1091,8 +1108,7 @@ void setup() {
         if (WiFi.status() == WL_CONNECTED && ModeReseau < 2) {   //SR19
           RMS_IP[0] = String2IP(WiFi.localIP().toString());      //SR19
           // Go into software AP and STA modes.                         //SR19
-          StockMessage("Connecté par WiFi via WPS, IP : " + WiFi.localIP().toString() + " nom d'hôte : <a href='http://" + hostname + ".local' >" + hostname + ".local</a>"                                                                      //SR19
-                                                                                                                                                               " Copiez/collez le nom d'hôte dans votre navigateur. ESP32 en mode AP et STA.");  //SR19
+          StockMessage("Connecté par WiFi via WPS, IP : " + WiFi.localIP().toString() + LienLocal(" nom d'hôte : ") + " Copiez/collez l'adresse dans votre navigateur. ESP32 en mode AP et STA.");  //SR19
           LireSerial();                                                                                                                                                                                                                          //SR19
           WiFi.softAP(ap_default_ssid, ap_default_psk);                                                                                                                                                                                          //on entre en mode AP pour enregistrer et lancer le RMS  //SR19
         } else {                                                                                                                                                                                                                                 //SR19
@@ -1195,20 +1211,7 @@ void setup() {
 
 
 
-  // GB04 Le Shelly Pro seul utilise environ 2 ko de pile. Les autres sources gardent la taille d'origine
-#if OPT_SRC_SHELLYEM || OPT_SRC_LINKY || OPT_SRC_ENPHASE || OPT_SRC_UXI || OPT_SRC_UXIX2 || OPT_SRC_UXIX3 || OPT_SRC_SMARTG || OPT_SRC_HOMEW || OPT_SRC_EXT || OPT_SRC_MQTT
-  const uint32_t PILE_LECTURE = 10000;
-#else
-  const uint32_t PILE_LECTURE = 6000;
-#endif
-  xTaskCreatePinnedToCore(  //Préparation Tâche Multi Coeur
-    Task_LectureRMS,        /* Task function. */
-    "Task_LectureRMS",      /* name of task. */
-    PILE_LECTURE,           /* Stack size of task */  // GB04
-    NULL,                   /* parameter of the task */
-    10,                     /* priority of the task */
-    &Task1,                 /* Task handle to keep track of created task */
-    0);                     /* pin task to core 0 */
+  LanceLectureRMS(Source == "ShellyPro");  // GB04
 
 
   if (pTriac > 0) {
@@ -1279,7 +1282,21 @@ void PrepareHistoriques() {
   }
 }
 
+// GB04 Le Shelly Pro utilise environ 2 ko de pile : 6000 octets lui suffisent. Les autres sources gardent la taille d'origine.
+void Task_LectureRMS(void *pvParameters);
+bool LanceLectureRMS(bool petitePile) {
+  return xTaskCreatePinnedToCore(       //Préparation Tâche Multi Coeur
+           Task_LectureRMS,             /* Task function. */
+           "Task_LectureRMS",           /* name of task. */
+           petitePile ? 6000 : 10000,   /* Stack size of task */
+           petitePile ? (void *)1 : NULL, /* parameter of the task */
+           10,                          /* priority of the task */
+           &Task1,                      /* Task handle to keep track of created task */
+           0) == pdPASS;                /* pin task to core 0 */
+}
+
 void Task_LectureRMS(void *pvParameters) {
+  const bool petitePile = pvParameters != NULL;  // GB04
 
 #if OPT_SRC_UXIX3  // GB02
   if (Source == "UxIx3") {
@@ -1291,6 +1308,12 @@ void Task_LectureRMS(void *pvParameters) {
   }
 #endif  // GB02
   for (;;) {
+    const String Source = ::Source;  // GB04 la source ne change pas au milieu d'un tour
+    if (petitePile && Source != "ShellyPro") {  // GB04 source changée dans les Paramètres : la tâche est relancée avec la pile d'origine
+      if (LanceLectureRMS(false)) vTaskDelete(NULL);
+      delay(1000);  // Pas assez de mémoire : nouvel essai
+      continue;
+    }
     unsigned long tps = millis();
     float deltaT = float(tps - previousTimeRMS);
     previousTimeRMS = tps;
