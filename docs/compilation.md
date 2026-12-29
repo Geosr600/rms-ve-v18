@@ -25,6 +25,7 @@ Le fichier doit rester sous **1 945 600 octets**.
 | `OPT_ECRAN_OLED` | Petit écran SSD1306, SSD1309 ou SH1106 | 1 |
 | `OPT_ECRAN_LCD` | Écran tactile : **toujours 0**, il utilise le GPIO du relais | 0 |
 | `OPT_TERMINAL` | Page Terminal (port 81) | 1 |
+| `OPT_OTA_IDE` | Envoi du programme par WiFi depuis l'IDE Arduino, et adresse en `.local`. Prend environ 9 Ko de RAM. La page web OTA marche même à 0 | 0 |
 
 Gardez à 1 la source que vous utilisez vraiment. Pour tout compiler, comme le fichier « total », définissez `OPT_TOUT` (par exemple `#define OPT_TOUT` au début de `Options_compilation.h`).
 

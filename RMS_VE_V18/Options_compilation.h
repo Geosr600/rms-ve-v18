@@ -31,6 +31,9 @@
 
 // ----- Page Terminal de la V18 -----
 #define OPT_TERMINAL       1   // Page Paramètres > Terminal (port 81)
+
+// ----- Envoi du programme par le WiFi depuis l'IDE Arduino -----
+#define OPT_OTA_IDE        0   // Donne aussi l'adresse en .local. Prend environ 9 ko de RAM. La page web OTA marche toujours, même à 0
 #else
 #define OPT_SRC_SHELLYPRO  1
 #define OPT_SRC_SHELLYEM   1
@@ -46,6 +49,7 @@
 #define OPT_ECRAN_LCD      0   // Jamais sur la borne : cet écran utilise le gpio 13, celui du relais de charge
 #define OPT_ECRAN_OLED     1
 #define OPT_TERMINAL       1
+#define OPT_OTA_IDE        1
 #endif
 
 // ***********************************************************

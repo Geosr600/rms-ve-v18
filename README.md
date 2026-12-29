@@ -3,7 +3,7 @@
 Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
 Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
 
-Version : `18.00_station_VE_h3rv3_3.0.6.hc6` (28/12/2026)
+Version : `18.00_station_VE_h3rv3_3.0.6.hc7` (29/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
@@ -14,6 +14,7 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc6` (28/12/2026)
 - **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
 - **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Le bouton peut être un simple **bouton poussoir** (contact au GND) ou un bouton tactile TTP223. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
 - **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
+- **Moins de RAM utilisée** (`.hc7`) : voir [plus bas](#mémoire-ram).
 
 Tout se règle dans la page **Paramètres > Borne VE**.
 
@@ -66,17 +67,37 @@ Pour « HC une fois » :
 - passer la borne en Arrêt pendant cette charge annule la demande ;
 - la demande est conservée après une coupure de courant.
 
+### Mémoire RAM
+
+La `.hc7` n'ajoute pas de fonction. Elle réduit la RAM utilisée par l'ESP32 :
+
+| Changement | Shelly Pro | Total |
+|---|---|---|
+| Le graphique 48 h de l'accueil est envoyé par petits blocs, au lieu d'être préparé en entier en mémoire. Les données sont identiques. | Oui | Oui |
+| La mémoire des historiques n'est réservée que pour les actions actives et les sondes de température présentes. | Oui | Oui |
+| La tâche de lecture de la mesure réserve 6 000 octets au lieu de 10 000. | Oui | Non |
+| L'envoi du programme par WiFi depuis l'IDE Arduino et l'adresse en `.local` sont retirés. | Oui | Non, ils sont conservés |
+
+Mesures de la version **Shelly Pro**, faites **en simulation et sans WiFi** :
+
+| | `.hc6` | `.hc7` |
+|---|---|---|
+| RAM libre | environ 111 Ko | environ 137 Ko |
+| RAM libre au plus bas | environ 52 Ko | environ 120 Ko |
+
+Les valeurs sur une vraie borne seront différentes. Ces chiffres ne valent pas pour la version totale : elle n'a pas été mesurée et ne profite que des deux premiers changements.
+
 ## Installer
 
 | Fichier | Contenu |
 |---|---|
-| `firmware/RMS_VE_V18_HC-une-fois-6_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
-| `firmware/RMS_VE_V18_HC-une-fois-6_total.bin` | Toutes les sources, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-7_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED. Sans envoi depuis l'IDE Arduino ni adresse en `.local` |
+| `firmware/RMS_VE_V18_HC-une-fois-7_total.bin` | Toutes les sources, écran OLED. Avec envoi depuis l'IDE Arduino et adresse en `.local` |
 
 1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
 2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.
 3. Débranchez la voiture.
-4. Envoyez le fichier par la page **Paramètres > OTA** de la borne.
+4. Envoyez le fichier par la page **Paramètres > OTA** de la borne. Cette page existe dans les deux versions.
 
 Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les sommes de contrôle sont dans `firmware/SHA256SUMS.txt`.
 
@@ -102,6 +123,6 @@ Sans argument, ces adresses renvoient les réglages. Les mêmes valeurs figurent
 - Code de charge d'origine : **Pedro Neves (PowerCircuits)**
 - Portage sur la V18, « HC une fois », bouton et LED J7 : **Geosr600**, décembre 2026
 
-Les modifications sont marquées dans le code : `GB01` (bouton et LED), `GB02` (portage et options), `GB03` (heures creuses). L'historique complet est dans `RMS_VE_V18/About.h` et `RMS_VE_V18/RMS_VE_V18.ino`.
+Les modifications sont marquées dans le code : `GB01` (bouton et LED), `GB02` (portage et options), `GB03` (heures creuses), `GB04` (RAM). L'historique complet est dans `RMS_VE_V18/About.h` et `RMS_VE_V18/RMS_VE_V18.ino`.
 
 Licence : **GNU AGPL v3 ou ultérieure**, comme le programme d'origine. Voir [LICENSE](LICENSE). Les fichiers `OneWire` gardent leur propre licence, indiquée en tête de `OneWire.cpp`.

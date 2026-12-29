@@ -347,43 +347,66 @@ void handleAjaxRMS() {  // Envoi des dernières données  brutes reçues du RMS
 
   server.send(200, "text/html", S);
 }
-void handleAjaxHisto48h() {  // Envoi Historique de 50h (600points) toutes les 5mn
-  String S = "";
-  String T = "";
-  String U = "";
-  String Ouverture = "";
-  String Pmaxi = String(PuisMaxS_M) + RS + String(PuisMaxI_M) + RS + String(PuisMaxS_T) + RS + String(PuisMaxI_T);
-  int iS = IdxStockPW;
-  for (int i = 0; i < 600; i++) {
-    S += String(tabPw_Maison_5mn[iS]) + ",";
-    T += String(tabPw_Triac_5mn[iS]) + ",";
-    iS = (1 + iS) % 600;
+// GB04 Envoi d'une longue réponse par blocs, sans la garder entière en mémoire.
+// Le contenu est parcouru deux fois : une fois pour compter sa longueur, une fois pour l'envoyer.
+struct EnvoiBlocs {
+  bool compte = true;
+  bool arrete = false;
+  size_t longueur = 0;
+  String tampon;
+  void Commence(const char *type) {
+    compte = false;
+    tampon.reserve(1440);
+    server.setContentLength(longueur);
+    server.send(200, type, "");
   }
-
-  for (int canal = 0; canal < 4; canal++) {
-    iS = IdxStockPW;
-    for (int i = 0; i < 600; i++) {
-      U += String(float(tabTemperature_5mn[canal][iS]) * 0.1) + ",";
-      iS = (1 + iS) % 600;
+  void Ajoute(const String &s) {
+    if (compte) {
+      longueur += s.length();
+      return;
     }
-    U += String(temperature[canal]) + "|";
+    if (arrete) return;
+    if (tampon.length() + s.length() > 1400) Vide();
+    tampon += s;
   }
-  for (int i = 0; i < NbActions; i++) {
-    if ((LesActions[i].Actif > 0) && (ITmode > 0 || i > 0)) {
-      iS = IdxStockPW;
-      if (LesActions[i].Actif > 0) {
-        Ouverture += GS;
-        for (int j = 0; j < 600; j++) {
-          Ouverture += String(tab_histo_ouverture[i][iS]) + RS;
-          iS = (1 + iS) % 600;
-        }
-        Ouverture += LesActions[i].Titre;
+  void Vide() {
+    if (tampon.length() == 0 || arrete) return;
+    size_t envoye = server.client().write((const uint8_t *)tampon.c_str(), tampon.length());
+    if (envoye < tampon.length()) {  // Navigateur parti, ou bloqué 10 s : abandon, pour rendre la main à la boucle qui surveille la charge
+      arrete = true;
+      server.client().stop();
+    }
+    tampon.clear();
+  }
+  void Histo48h() {
+    const int debut = IdxStockPW;
+    Ajoute(String(PuisMaxS_M) + RS + String(PuisMaxI_M) + RS + String(PuisMaxS_T) + RS + String(PuisMaxI_T) + GS);
+    for (int i = 0; i < 600; i++) Ajoute(String(tabPw_Maison_5mn[(debut + i) % 600]) + ",");
+    Ajoute(GS);
+    for (int i = 0; i < 600; i++) Ajoute(String(tabPw_Triac_5mn[(debut + i) % 600]) + ",");
+    Ajoute(GS);
+    for (int canal = 0; canal < 4; canal++) {
+      const int16_t *tab = tabTemperature_5mn[canal];
+      for (int i = 0; i < 600; i++) Ajoute(tab ? String(float(tab[(debut + i) % 600]) * 0.1) + "," : String("0.00,"));
+      Ajoute(String(temperature[canal]) + "|");
+    }
+    for (int a = 0; a < NbActions; a++) {
+      if ((LesActions[a].Actif > 0) && (ITmode > 0 || a > 0)) {
+        const int8_t *tab = tab_histo_ouverture[a];
+        Ajoute(GS);
+        for (int i = 0; i < 600; i++) Ajoute(String(tab ? tab[(debut + i) % 600] : 0) + RS);
+        Ajoute(LesActions[a].Titre);
       }
     }
   }
+};
 
-
-  server.send(200, "text/html", Pmaxi + GS + S + GS + T + GS + U + Ouverture);
+void handleAjaxHisto48h() {  // Envoi Historique de 50h (600points) toutes les 5mn
+  EnvoiBlocs envoi;
+  envoi.Histo48h();
+  envoi.Commence("text/html");
+  envoi.Histo48h();
+  envoi.Vide();
 }
 void handleAjaxESP32() {  // Envoi des dernières infos sur l'ESP32
   IT10ms = 0;
@@ -590,7 +613,7 @@ void handleAjaxData10mn() {  // Envoi Historique de 10mn (300points)Energie Acti
       iS = IdxStock2s;
       Ouverture += GS + String(i) + ES;
       for (int j = 0; j < 300; j++) {
-        Ouverture += String(tab_histo_2s_ouverture[i][iS]) + RS;
+        Ouverture += String(tab_histo_2s_ouverture[i] ? tab_histo_2s_ouverture[i][iS] : 0) + RS;
         iS = (1 + iS) % 300;
       }
     }
@@ -730,10 +753,10 @@ void handleajaxRAZhisto() {
     tabPw_Maison_5mn[i] = 0;  // Puissance Active:Soutiré-Injecté toutes les 5mn
     tabPw_Triac_5mn[i] = 0;
     for (int j = 0; j < 4; j++) {
-      tabTemperature_5mn[j][i] = 0;
+      if (tabTemperature_5mn[j]) tabTemperature_5mn[j][i] = 0;  // GB04
     }
     for (int j = 0; j < LES_ACTIONS_LENGTH; j++) {
-      tab_histo_ouverture[j][i] = 0;
+      if (tab_histo_ouverture[j]) tab_histo_ouverture[j][i] = 0;
     }
   }
   for (int i = 0; i < 300; i++) {
@@ -742,7 +765,7 @@ void handleajaxRAZhisto() {
     tabPva_Maison_2s[i] = 0;  // Puissance Active: toutes les 2s
     tabPva_Triac_2s[i] = 0;
     for (int j = 0; j < LES_ACTIONS_LENGTH; j++) {
-      tab_histo_2s_ouverture[j][i] = 0;
+      if (tab_histo_2s_ouverture[j]) tab_histo_2s_ouverture[j][i] = 0;
     }
   }
   RAZ_JSY = true;

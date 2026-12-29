@@ -4,7 +4,7 @@
 #include "Options_compilation.h"  // GB02 choix des sources de mesure et des écrans
 #define VersionCompileMC 17 // MC pour gérer la mise à jour du fichier paramètres de la borneVE dans le fichier "parborneve.json"
 #ifndef bridage
- #define Version "18.00_station_VE_h3rv3_3.0.6.hc6" // sans option bridage
+ #define Version "18.00_station_VE_h3rv3_3.0.6.hc7" // sans option bridage
 #else
  #define Version "18.00_station_VE_h3rv3_3.0.6.brid" //avec ajouts bridage JCM (versions 3.0.brid)
 #endif
@@ -103,9 +103,11 @@
 #include <WiFi.h>
 #include <esp_wifi.h> // SR19 2026 / accès couche IDF Espressif (bas niveau) pour WPS depuis gestionnaire ESP32 en 3.3.6+
 #include <WiFiClientSecure.h>
-#include <ESPmDNS.h>
 #include <WebServer.h>
+#if OPT_OTA_IDE  // GB04
+#include <ESPmDNS.h>
 #include <ArduinoOTA.h>    //Modification On The Air
+#endif  // GB04
 #include <PubSubClient.h>  //Librairie pour la gestion Mqtt
 #include <esp_sntp.h>
 #include "OneWire.h"  // V2.3.8 depuis .zip github (pas bib arduino : même N° de version mais different !!)
@@ -317,13 +319,13 @@ double EAIfloat = 0;
 int PactConso_M, PactProd;
 int16_t tabPw_Maison_5mn[600];  //Puissance Active:Soutiré-Injecté toutes les 5mn
 int16_t tabPw_Triac_5mn[600];
-int16_t tabTemperature_5mn[4][600];
+int16_t *tabTemperature_5mn[4] = {};  // GB04 réservé seulement pour les sondes présentes (PrepareHistoriques)
 int16_t tabPw_Maison_2s[300];   //Puissance Active: toutes les 2s
 int16_t tabPw_Triac_2s[300];    //Puissance Triac: toutes les 2s
 int16_t tabPva_Maison_2s[300];  //Puissance Active: toutes les 2s
 int16_t tabPva_Triac_2s[300];
-int8_t tab_histo_ouverture[LES_ACTIONS_LENGTH][600];
-int8_t tab_histo_2s_ouverture[LES_ACTIONS_LENGTH][300];
+int8_t *tab_histo_ouverture[LES_ACTIONS_LENGTH] = {};     // GB04 réservé seulement pour les actions actives
+int8_t *tab_histo_2s_ouverture[LES_ACTIONS_LENGTH] = {};  // GB04
 int16_t IdxStock2s = 0;
 int16_t IdxStockPW = 0;
 float PmaxReseau = 36000;  //Puissance Max pour eviter des débordements
@@ -1137,8 +1139,10 @@ void setup() {
 
   // Modification du programme par le Wifi  - OTA(On The Air)
   //***************************************************
+#if OPT_OTA_IDE  // GB04
   ArduinoOTA.setHostname((const char *)hostname.c_str());
   ArduinoOTA.begin();  //Mandatory
+#endif  // GB04
 
   //Adaptation à la Source
   TelnetPrintln("Source : " + Source);
@@ -1191,10 +1195,16 @@ void setup() {
 
 
 
+  // GB04 Le Shelly Pro seul utilise environ 2 ko de pile. Les autres sources gardent la taille d'origine
+#if OPT_SRC_SHELLYEM || OPT_SRC_LINKY || OPT_SRC_ENPHASE || OPT_SRC_UXI || OPT_SRC_UXIX2 || OPT_SRC_UXIX3 || OPT_SRC_SMARTG || OPT_SRC_HOMEW || OPT_SRC_EXT || OPT_SRC_MQTT
+  const uint32_t PILE_LECTURE = 10000;
+#else
+  const uint32_t PILE_LECTURE = 6000;
+#endif
   xTaskCreatePinnedToCore(  //Préparation Tâche Multi Coeur
     Task_LectureRMS,        /* Task function. */
     "Task_LectureRMS",      /* name of task. */
-    10000,                  /* Stack size of task */
+    PILE_LECTURE,           /* Stack size of task */  // GB04
     NULL,                   /* parameter of the task */
     10,                     /* priority of the task */
     &Task1,                 /* Task handle to keep track of created task */
@@ -1251,6 +1261,22 @@ void setup() {
 */
 bool SourceCompilee() {  // GB02 false si la source choisie n'a pas été compilée (voir Options_compilation.h)
   return String("," SOURCES_ABSENTES).indexOf("," + Source + ",") < 0;
+}
+
+// GB04 Réserve l'historique d'une action active ou d'une sonde présente, à la première utilisation.
+// Sans place libre, la courbe reste à zéro et la réservation est retentée au tour suivant.
+void PrepareHistoriques() {
+  static unsigned long essai = 0;
+  if (millis() - essai < 1000) return;
+  essai = millis();
+  for (int i = 0; i < NbActions; i++) {
+    if (Actif[i] == MODE_INACTIF) continue;
+    if (tab_histo_ouverture[i] == NULL) tab_histo_ouverture[i] = (int8_t *)calloc(600, sizeof(int8_t));
+    if (tab_histo_2s_ouverture[i] == NULL) tab_histo_2s_ouverture[i] = (int8_t *)calloc(300, sizeof(int8_t));
+  }
+  for (int c = 0; c < 4; c++) {
+    if (temperature[c] > -50 && tabTemperature_5mn[c] == NULL) tabTemperature_5mn[c] = (int16_t *)calloc(600, sizeof(int16_t));
+  }
 }
 
 void Task_LectureRMS(void *pvParameters) {
@@ -1393,7 +1419,9 @@ void loop() {
 
   //Gestion des serveurs
   //********************
+#if OPT_OTA_IDE  // GB04
   ArduinoOTA.handle();
+#endif  // GB04
   server.handleClient();
 #if OPT_TERMINAL  // GB02
   TerminalLoop();
@@ -1419,11 +1447,13 @@ void loop() {
   //**********************************************
   //if (EnergieActiveValide) { // HP26 enlève ce test, sauve les données des graphes même mauvaises, continuité du courant de charge
 
+    PrepareHistoriques();  // GB04
     if (tps - previousHistoryMillis > 300000) {  //Historique consommation par pas de 5mn
       previousHistoryMillis += 300000;
       tabPw_Maison_5mn[IdxStockPW] = PuissanceS_M - PuissanceI_M;
       tabPw_Triac_5mn[IdxStockPW] = PuissanceS_T - PuissanceI_T;
       for (int c = 0; c < 4; c++) {
+        if (tabTemperature_5mn[c] == NULL) continue;  // GB04
         if (temperature[c] > -50) {
           tabTemperature_5mn[c][IdxStockPW] = int(temperature[c] * 10.0);
         } else {
@@ -1433,6 +1463,7 @@ void loop() {
 
 
       for (int i = 0; i < NbActions; i++) {
+        if (tab_histo_ouverture[i] == NULL) continue;  // GB04
         if (Actif[i] != MODE_INACTIF) {
           tab_histo_ouverture[i][IdxStockPW] = 100 - Retard[i];
         } else {
@@ -1457,6 +1488,7 @@ void loop() {
       //tabPva_Maison_2s[IdxStock2s] = PVAS_M - PVAI_M; // HP2 old line
       tabPva_Triac_2s[IdxStock2s] = PVAS_T - PVAI_T;
       for (int i = 0; i < NbActions; i++) {
+        if (tab_histo_2s_ouverture[i] == NULL) continue;  // GB04
         if (Actif[i] != MODE_INACTIF) {
           tab_histo_2s_ouverture[i][IdxStock2s] = 100 - Retard[i];
         } else {
