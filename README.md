@@ -96,11 +96,11 @@ Relevés sur ma borne (source Shelly Pro Em), dans la page des données brutes :
 
 | RAM, en octets | Avant allègement | Version actuelle (totale) | Gain |
 |---|---|---|---|
-| Libre | 87 368 | 119 464 | + 32 096 |
+| Libre | 87 368 | 118 820 | + 31 452 |
 | Libre au plus bas | 7 004 | 40 664 | + 33 660 |
 | Plus grand bloc libre | 69 620 | 110 580 | + 40 960 |
 
-Les durées ne sont pas les mêmes : environ 28 h de fonctionnement avant, environ 8 h après. Le « plus bas » peut donc encore baisser avec le temps. Les valeurs dépendent aussi de vos réglages et de votre source.
+Relevés faits après plus de 24 h de fonctionnement sans redémarrage : environ 28 h avant, environ 24 h après. Les valeurs dépendent de vos réglages et de votre source.
 
 Le gain porte sur la mémoire. Aucun gain de vitesse n'a été mesuré.
 
