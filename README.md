@@ -7,7 +7,7 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc8` (30/12/2026)
 
 > **Version non officielle, en cours d'essai.**
 > - Les fonctions ajoutées ont été testées sur ma propre borne.
-> - La `.hc8` a été vérifiée en simulation, pas encore sur une vraie borne.
+> - La version totale tourne sur ma borne. Le fichier Shelly Pro seul n'a été vérifié qu'en simulation.
 > - Une borne de recharge travaille sur le 230 V. Vous l'utilisez sous votre responsabilité.
 
 ## Ce qui est ajouté
@@ -15,7 +15,7 @@ Version : `18.00_station_VE_h3rv3_3.0.6.hc8` (30/12/2026)
 - **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
 - **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Le bouton peut être un simple **bouton poussoir** (contact au GND) ou un bouton tactile TTP223. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
 - **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
-- **Moins de RAM utilisée** (`.hc7` et `.hc8`) : voir [plus bas](#mémoire-ram).
+- **Moins de RAM utilisée** : voir [ce qui a été retiré et les gains](#ce-qui-a-été-retiré-et-les-gains).
 
 Tout se règle dans la page **Paramètres > Borne VE**.
 
@@ -68,26 +68,41 @@ Pour « HC une fois » :
 - passer la borne en Arrêt pendant cette charge annule la demande ;
 - la demande est conservée après une coupure de courant.
 
-### Mémoire RAM
+## Ce qui a été retiré et les gains
 
-Les versions `.hc7` et `.hc8` n'ajoutent pas de fonction. Elles réduisent la RAM utilisée par l'ESP32, dans les deux fichiers fournis :
+Le but est de laisser plus de RAM libre à l'ESP32.
 
-| Changement | Shelly Pro | Total |
+### Retiré
+
+| Retiré | Conséquence | Pour le remettre |
 |---|---|---|
-| Le graphique 48 h de l'accueil est envoyé par petits blocs, au lieu d'être préparé en entier en mémoire. Les données sont identiques. | `.hc7` | `.hc7` |
-| La mémoire des historiques n'est réservée que pour les actions actives et les sondes de température présentes. | `.hc7` | `.hc7` |
-| La tâche de lecture de la mesure réserve 6 000 octets au lieu de 10 000 si la source est le Shelly Pro. Les autres sources gardent 10 000 octets. | `.hc7` | `.hc8` |
-| L'envoi du programme par WiFi depuis l'IDE Arduino et l'adresse en `.local` sont retirés. Pour les remettre : `OPT_OTA_IDE`, voir [docs/compilation.md](docs/compilation.md). | `.hc7` | `.hc8` |
-| La connexion sécurisée d'Enphase n'est créée que si cette source est utilisée. | `.hc8` | `.hc8` |
+| Envoi du programme par WiFi depuis l'IDE Arduino | La mise à jour se fait par la page web **Paramètres > OTA**, toujours présente | `OPT_OTA_IDE` à 1 |
+| Adresse de la borne en `.local`, et son lien dans la page des données brutes | On ouvre la borne par son adresse IP | `OPT_OTA_IDE` à 1 |
+| Écran tactile | Il utilise le GPIO du relais de charge. Le petit écran OLED reste | Impossible sur cette carte |
+| Autres sources de mesure, dans le fichier **Shelly Pro seulement** | Seul le Shelly Pro Em fonctionne | Prendre le fichier **total**, qui les a toutes |
 
-RAM libre au repos, mesurée **en simulation et sans WiFi** :
+Les options se règlent à la compilation : voir [docs/compilation.md](docs/compilation.md).
 
-| | `.hc6` | `.hc7` | `.hc8` |
+### Allégé, sans rien perdre
+
+- **Graphique 48 h de l'accueil** : envoyé par petits blocs, au lieu d'être préparé en entier en mémoire. Les données sont identiques.
+- **Historiques** : la mémoire n'est réservée que pour les actions actives et les sondes de température présentes.
+- **Lecture de la mesure** : 6 000 octets réservés au lieu de 10 000 avec le Shelly Pro. Les autres sources gardent 10 000 octets.
+- **Enphase** : la connexion sécurisée n'est créée que si cette source est utilisée.
+
+### Gains mesurés
+
+Relevés sur ma borne (source Shelly Pro Em), dans la page des données brutes :
+
+| RAM, en octets | Avant allègement | Version actuelle (totale) | Gain |
 |---|---|---|---|
-| Shelly Pro | environ 111 Ko | environ 137 Ko | voir ci-dessous |
-| Total | non mesurée | environ 134 Ko | environ 150 Ko |
+| Libre | 87 368 | 119 464 | + 32 096 |
+| Libre au plus bas | 7 004 | 40 664 | + 33 660 |
+| Plus grand bloc libre | 69 620 | 110 580 | + 40 960 |
 
-Les deux lignes viennent d'essais différents : comparez les versions entre elles, pas les deux fichiers. Dans le même essai que la version totale, la `.hc8` Shelly Pro laisse environ 154 Ko. Les valeurs sur une vraie borne seront différentes.
+Les durées ne sont pas les mêmes : environ 28 h de fonctionnement avant, environ 8 h après. Le « plus bas » peut donc encore baisser avec le temps. Les valeurs dépendent aussi de vos réglages et de votre source.
+
+Le gain porte sur la mémoire. Aucun gain de vitesse n'a été mesuré.
 
 ## Installer
 
