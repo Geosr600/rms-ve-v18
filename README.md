@@ -130,6 +130,20 @@ Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les s
 
 À partir de la `.hc10`, la page **Mise à jour par OTA** montre les versions de ce dépôt, avec un bouton **Installer**. Le fichier qui correspond à votre programme est proposé en premier. C'est votre navigateur qui télécharge le fichier et l'envoie à la borne : le téléphone ou l'ordinateur doit avoir accès à Internet. Vous pouvez toujours choisir un fichier à la main.
 
+### Revenir à une version précédente
+
+Les versions précédentes restent dans le dossier [firmware](firmware), en version totale et Shelly Pro :
+
+| Version | Date | Ce qu'elle apporte | Installation en un clic |
+|---|---|---|---|
+| `.hc10` | 01/01/2027 | Mise à jour depuis ce dépôt | Oui |
+| `.hc9` | 01/01/2027 | Durée de la demande au choix, LED HC clignotante | Non |
+| `.hc8` | 30/12/2026 | Version totale allégée en RAM | Non |
+
+Depuis la `.hc10`, ouvrez **Mise à jour par OTA**, puis **Autres fichiers du dépôt**, et cliquez sur **Installer** à côté de la version voulue.
+
+La `.hc9` et la `.hc8` n'ont pas encore le bouton. Pour quitter l'une d'elles, téléchargez le `.bin` voulu et envoyez-le à la main par la page OTA de la borne.
+
 ## À savoir avant d'installer
 
 - **Écran tactile exclu.** Il utilise le GPIO 13, qui commande le relais de charge. La compilation est refusée si on l'active.
