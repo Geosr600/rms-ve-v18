@@ -105,6 +105,7 @@ void Init_Server() {
       HTTPUpload &upload = server.upload();
       if (upload.status == UPLOAD_FILE_START) {
         TelnetPrintln("Update: " + String(upload.filename));
+        if (Update.isRunning()) Update.abort();  // GB05 un envoi précédent a été interrompu
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {  // start with max available size
           Update.printError(Serial);
         }
@@ -119,6 +120,8 @@ void Init_Server() {
         } else {
           Update.printError(Serial);
         }
+      } else if (upload.status == UPLOAD_FILE_ABORTED) {  // GB05
+        Update.abort();
       }
     });
 
@@ -1164,6 +1167,7 @@ void handleDataVE() {     // Vers la page Html Main pour affichage des données
   json += "\"enab\":" + String(enab) + ",";
   json += "\"U_reseau\":" + String(U_reseau, 0) + ",";
   json += JsonJ7() + ","; // GB01
+  json += "\"variante\":\"" OPT_VARIANTE "\",";  // GB05 fichier du dépôt qui correspond aux options compilées
   json += "\"nb_depassement_soft\":" + String(nb_depassement_soft) + ",";
   json += "\"nb_depassement_hard\":" + String(nb_depassement_hard) + ",";
   json += "\"Version\":\"" + String(Version) + "\",";   // MC chaine #define Version

@@ -3,17 +3,18 @@
 Programme modifié pour la station de charge solaire **RMS VE** (carte H3rv3, ESP32).
 Il reprend la station VE 3.0.6 et la porte sur le routeur solaire **F1ATB V18.00**.
 
-Version : `18.00_station_VE_h3rv3_3.0.6.hc8` (30/12/2026)
+Version : `18.00_station_VE_h3rv3_3.0.6.hc10` (01/01/2027)
 
 > **Version non officielle, en cours d'essai.**
-> - Les fonctions ajoutées ont été testées sur ma propre borne.
-> - La version totale tourne sur ma borne. Le fichier Shelly Pro seul n'a été vérifié qu'en simulation.
+> - La `.hc10` a été vérifiée en simulation, pas encore sur une vraie borne. Le fichier total de la `.hc9` est installé sur ma borne.
+> - Le fichier Shelly Pro seul n'a été vérifié qu'en simulation.
 > - Une borne de recharge travaille sur le 230 V. Vous l'utilisez sous votre responsabilité.
 
 ## Ce qui est ajouté
 
-- **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage.
+- **HC une fois** : la borne ne charge en heures creuses que si vous l'avez demandé, pour une seule plage ou jusqu'au débranchement de la voiture.
 - **Bouton et LED sur J7** : fonction au choix pour les GPIO 32 et 33. Le bouton peut être un simple **bouton poussoir** (contact au GND) ou un bouton tactile TTP223. Voir [docs/cablage-J7.md](docs/cablage-J7.md).
+- **Mise à jour en un clic** : la borne montre les versions de ce dépôt et installe celle que vous choisissez. Voir [Installer](#installer).
 - **Choix à la compilation** : seules les sources de mesure et les écrans utiles sont compilés. Voir [docs/compilation.md](docs/compilation.md).
 - **Moins de RAM utilisée** : voir [ce qui a été retiré et les gains](#ce-qui-a-été-retiré-et-les-gains).
 
@@ -33,7 +34,7 @@ Ce n'est pas toujours ce que l'on veut. Exemple : la voiture reste branchée tro
 
 Avec « HC une fois », la voiture peut donc rester branchée plusieurs jours et ne se charger qu'au soleil, sans avoir à changer de mode ni à supprimer la plage chaque soir.
 
-Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil, on demande une charge pour la prochaine plage : depuis Home Assistant, depuis la page d'accueil de la borne, ou par un appui long sur le bouton si vous en avez câblé un. La borne charge pendant cette plage, puis la demande s'efface. Le lendemain matin, elle est toujours en Auto et reprend la charge solaire.
+Et si un long trajet est prévu le lendemain, ou s'il n'y a pas assez de soleil, on demande une charge pour la prochaine plage : depuis Home Assistant, depuis la page d'accueil de la borne, ou par un appui long sur le bouton si vous en avez câblé un. La borne charge pendant cette plage, puis la demande s'efface (réglage par défaut). Le lendemain matin, elle est toujours en Auto et reprend la charge solaire.
 
 ### Dans Home Assistant
 
@@ -59,8 +60,15 @@ La plage horaire est celle de l'action HC/HP (GPIO 5), à régler dans la page *
 
 | Mode | Comportement en Auto |
 |---|---|
-| HC une fois (par défaut) | La plage ne sert que si elle a été demandée. La demande s'efface à la fin de la plage. |
+| HC une fois (par défaut) | La plage ne sert que si elle a été demandée. La durée de la demande se règle, voir ci-dessous. |
 | HC/HP standard | Fonctionnement d'origine : la borne charge à chaque plage. |
+
+La **durée de la demande** se choisit dans **Paramètres > Borne VE** :
+
+| Durée | Effet |
+|---|---|
+| Une seule plage (par défaut) | La demande s'efface à la fin de la plage. |
+| Jusqu'au débranchement | La borne charge à chaque plage, par exemple 14h-16h puis 22h-4h. Entre deux plages, elle reste en Auto, donc en solaire. La demande s'efface 10 secondes après le débranchement. Faite avant de brancher, elle attend la voiture. |
 
 Pour « HC une fois » :
 
@@ -94,7 +102,7 @@ Les options se règlent à la compilation : voir [docs/compilation.md](docs/comp
 
 Relevés sur ma borne (source Shelly Pro Em), dans la page des données brutes :
 
-| RAM, en octets | Avant allègement | Version actuelle (totale) | Gain |
+| RAM, en octets | Avant allègement | Version `.hc8` (totale) | Gain |
 |---|---|---|---|
 | Libre | 87 368 | 118 820 | + 31 452 |
 | Libre au plus bas | 7 004 | 40 664 | + 33 660 |
@@ -108,15 +116,19 @@ Le gain porte sur la mémoire. Aucun gain de vitesse n'a été mesuré.
 
 | Fichier | Contenu |
 |---|---|
-| `firmware/RMS_VE_V18_HC-une-fois-8_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
-| `firmware/RMS_VE_V18_HC-une-fois-8_total.bin` | Toutes les sources, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-10_ShellyPro_OLED.bin` | Source Shelly Pro Em seule, écran OLED |
+| `firmware/RMS_VE_V18_HC-une-fois-10_total.bin` | Toutes les sources, écran OLED |
 
 1. Prenez le fichier qui contient **votre** source de mesure. Sinon, la borne ne reçoit plus la puissance.
 2. Exportez vos paramètres et gardez le `.bin` de votre version actuelle, pour pouvoir revenir en arrière.
 3. Débranchez la voiture.
-4. Envoyez le fichier par la page **Paramètres > OTA** de la borne. Cette page existe dans les deux versions.
+4. Envoyez le fichier par la page **Paramètres > Mise à jour par OTA** de la borne. Cette page existe dans les deux versions.
 
 Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les sommes de contrôle sont dans `firmware/SHA256SUMS.txt`.
+
+### Mises à jour suivantes, en un clic
+
+À partir de la `.hc10`, la page **Mise à jour par OTA** montre les versions de ce dépôt, avec un bouton **Installer**. Le fichier qui correspond à votre programme est proposé en premier. C'est votre navigateur qui télécharge le fichier et l'envoie à la borne : le téléphone ou l'ordinateur doit avoir accès à Internet. Vous pouvez toujours choisir un fichier à la main.
 
 ## À savoir avant d'installer
 
@@ -129,6 +141,7 @@ Ces fichiers sont prévus pour une borne qui a déjà le programme RMS VE. Les s
 |---|---|
 | `/setNuit?on=1` ou `on=0` | Demande ou annule « HC une fois » |
 | `/setNuit?mode=1` ou `mode=0` | HC une fois, ou HC/HP standard |
+| `/setNuit?duree=0` ou `duree=1` | Demande pour une seule plage, ou jusqu'au débranchement |
 | `/setJ7?gpio=33&f=6&court=1&long=3` | Règle un GPIO de J7 (ici, un bouton poussoir). Valeurs dans [docs/cablage-J7.md](docs/cablage-J7.md) |
 
 Sans argument, ces adresses renvoient les réglages. Les mêmes valeurs figurent dans `/data`.
@@ -138,8 +151,8 @@ Sans argument, ces adresses renvoient les réglages. Les mêmes valeurs figurent
 - Routeur solaire RMS : **F1ATB**, <https://f1atb.fr>
 - Station VE et carte : **H3rv3** et les contributeurs cités dans le code (MC, HP, JCM, etc.)
 - Code de charge d'origine : **Pedro Neves (PowerCircuits)**
-- Portage sur la V18, « HC une fois », bouton et LED J7 : **Geosr600**, décembre 2026
+- Portage sur la V18, « HC une fois », bouton et LED J7 : **Geosr600**, décembre 2026 et janvier 2027
 
-Les modifications sont marquées dans le code : `GB01` (bouton et LED), `GB02` (portage et options), `GB03` (heures creuses), `GB04` (RAM). L'historique complet est dans `RMS_VE_V18/About.h` et `RMS_VE_V18/RMS_VE_V18.ino`.
+Les modifications sont marquées dans le code : `GB01` (bouton et LED), `GB02` (portage et options), `GB03` (heures creuses), `GB04` (RAM), `GB05` (mise à jour depuis ce dépôt). L'historique complet est dans `RMS_VE_V18/About.h` et `RMS_VE_V18/RMS_VE_V18.ino`.
 
 Licence : **GNU AGPL v3 ou ultérieure**, comme le programme d'origine. Voir [LICENSE](LICENSE). Les fichiers `OneWire` gardent leur propre licence, indiquée en tête de `OneWire.cpp`.

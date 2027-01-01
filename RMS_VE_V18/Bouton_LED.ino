@@ -8,7 +8,7 @@
 // et gardée en mémoire (NVS) :
 //   0 = rien (réglage d'origine)
 //   1 = bouton tactile TTP223 (sortie à 3,3V pendant l'appui)
-//   2 = LED allumée quand « HC une fois » est demandé
+//   2 = LED « HC une fois » : clignote en attendant la plage, fixe pendant la plage, éteinte sans demande
 //   3 = LED allumée quand la voiture charge
 //   4 = LED allumée quand une voiture est branchée
 //   5 = LED allumée quand la borne est en erreur
@@ -34,6 +34,9 @@
 //   1 = HC une fois (défaut) : la plage n'agit que si elle a été demandée (variable demandeNuit, /setNuit?on=1).
 //       Au début de la plage, la borne passe en Auto et charge au courant manuel. A la fin, la demande s'efface.
 //       Passer la borne en Arrêt pendant cette charge annule la demande. La demande est gardée après une coupure de courant.
+//       Durée de la demande, /setNuit?duree=0|1 :
+//         0 = une seule plage (défaut)
+//         1 = toutes les plages jusqu'au débranchement de la voiture. Une demande faite avant de brancher attend la voiture.
 //
 // Les 4 LEDs de la carte ne sont pas modifiées.
 
@@ -57,11 +60,15 @@ const int APPUI_MAX = 3;
 
 const unsigned long BTN_ANTI_REBOND = 50;     // ms
 const unsigned long BTN_APPUI_LONG = 2000;    // ms
-const uint64_t BTN_PERIODE = 10000;           // µs : les boutons sont lus à part, même quand la boucle est occupée
+const uint64_t BTN_PERIODE = 10000;           // µs : boutons et LED « HC une fois », à part de la boucle
 const unsigned long NUIT_FIN = 30000;         // ms : la plage doit rester OFF ce temps pour que la nuit soit finie
+const unsigned long DEBRANCHE_FIN = 10000;    // ms : la voiture doit rester débranchée ce temps pour que la demande s'efface
+const unsigned long LED_CLIGNOTE = 500;       // ms allumée, puis ms éteinte
 const unsigned long HC_ATTENTE_HEURE = 20000;  // attente après la mise à l'heure avant de croire la plage HC/HP
 
 bool hcUneFois = true;           // true : HC une fois, false : HC/HP standard
+bool hcDebranche = false;        // true : la demande vaut jusqu'au débranchement, false : pour une seule plage
+bool voitureVue = false;         // la voiture a été branchée depuis la demande (sert avec hcDebranche)
 bool nuitCommencee = false;      // la plage a déjà commencé pour la demande en cours
 bool nuitActive = false;         // heures creuses en cours : plage ON, et demandée en HC une fois
 bool plageNuit = false;          // état de l'action HC/HP (gpio 5)
@@ -90,6 +97,7 @@ BrocheJ7 brochesJ7[2] = {
   { 33, "g33", 0, false, true, true, 0, 0, "c33", "l33", APPUI_COUPER, APPUI_NUIT, 0, 0, 0, 0 }
 };
 bool j7Disponible = false;
+volatile int ledNuit = 0;  // LED « HC une fois » : 0 éteinte, 1 fixe, 2 clignote
 esp_timer_handle_t minuterieJ7 = NULL;
 portMUX_TYPE verrouJ7 = portMUX_INITIALIZER_UNLOCKED;
 
@@ -104,7 +112,26 @@ void SetDemandeNuit(bool on) {
   if (on == demandeNuit || (on && !hcUneFois)) return;  // En HC/HP standard, il n'y a pas de demande
   demandeNuit = on;
   nuitCommencee = false;
+  if (voitureVue) {
+    voitureVue = false;
+    EcritJ7("nuitvu", 0);
+  }
   EcritJ7("nuit", on ? 1 : 0);
+}
+
+// Demande valable jusqu'au débranchement : l'efface quand la voiture, vue branchée depuis la demande, est débranchée
+void SuiviDebranchement() {
+  static unsigned long dernierBranchement = millis();
+  if (state != 'A') dernierBranchement = millis();  // En erreur, on ne sait pas si la voiture est branchée
+  if (!hcDebranche || !demandeNuit) return;
+  if (state == 'B' || state == 'C') {
+    if (voitureVue) return;
+    voitureVue = true;
+    EcritJ7("nuitvu", 1);
+  } else if (voitureVue && millis() - dernierBranchement > DEBRANCHE_FIN) {
+    SetDemandeNuit(false);
+    StockMessage("HC une fois : voiture débranchée, demande effacée");
+  }
 }
 
 // Appelée à chaque tour de boucle avec l'état de l'action HC/HP. Retourne true si la borne doit charger en heures creuses
@@ -126,10 +153,17 @@ bool GestionNuit(bool plage) {
     nuitActive = plage;
     return plage;
   }
+  SuiviDebranchement();
   if (plage || !plageConnue) nuitPlageOn = millis();  // Ne pas conclure que la plage est finie avant de la connaître
   if (demandeNuit && nuitCommencee && millis() - nuitPlageOn > NUIT_FIN) {
-    SetDemandeNuit(false);
-    StockMessage("HC une fois : terminé");
+    if (hcDebranche) {  // La demande reste valable pour les plages suivantes
+      nuitCommencee = false;
+      EcritJ7("nuit", 1);
+      StockMessage("HC une fois : fin de la plage, demande gardée jusqu'au débranchement");
+    } else {
+      SetDemandeNuit(false);
+      StockMessage("HC une fois : terminé");
+    }
   }
   bool active = demandeNuit && plage;
   if (active && !nuitActive) {
@@ -176,10 +210,13 @@ void LireBouton(int i, unsigned long t) {
   }
 }
 
-void LireBoutons(void *) {
+// Minuterie de 10 ms : boutons, et LED « HC une fois » pour un clignotement régulier même quand la boucle est occupée
+void MinuterieJ7(void *) {
   portENTER_CRITICAL(&verrouJ7);
   for (int i = 0; i < 2; i++) {
-    if (EstBoutonJ7(brochesJ7[i].fonction)) LireBouton(i, millis());
+    BrocheJ7 &b = brochesJ7[i];
+    if (EstBoutonJ7(b.fonction)) LireBouton(i, millis());
+    if (b.fonction == J7_LED_NUIT) digitalWrite(b.gpio, ledNuit == 1 || (ledNuit == 2 && millis() / LED_CLIGNOTE % 2 == 0));
   }
   portEXIT_CRITICAL(&verrouJ7);
 }
@@ -197,18 +234,18 @@ void AppliqueFonctionJ7(int i, int f) {
     b.change = millis();
     b.vuCourt = b.nbCourt;
     b.vuLong = b.nbLong;
-    if (minuterieJ7 == NULL) {
-      esp_timer_create_args_t reglage = {};
-      reglage.callback = LireBoutons;
-      reglage.name = "J7";
-      reglage.skip_unhandled_events = true;
-      if (esp_timer_create(&reglage, &minuterieJ7) == ESP_OK) esp_timer_start_periodic(minuterieJ7, BTN_PERIODE);
-    }
   } else if (f >= J7_LED_NUIT) {
     pinMode(b.gpio, OUTPUT);
     digitalWrite(b.gpio, LOW);
   } else {
     pinMode(b.gpio, INPUT);
+  }
+  if ((EstBoutonJ7(f) || f == J7_LED_NUIT) && minuterieJ7 == NULL) {
+    esp_timer_create_args_t reglage = {};
+    reglage.callback = MinuterieJ7;
+    reglage.name = "J7";
+    reglage.skip_unhandled_events = true;
+    if (esp_timer_create(&reglage, &minuterieJ7) == ESP_OK) esp_timer_start_periodic(minuterieJ7, BTN_PERIODE);
   }
   portENTER_CRITICAL(&verrouJ7);
   b.fonction = f;
@@ -222,6 +259,8 @@ void Init_Bouton_LED() {
   hcUneFois = !ouverte || memoire.getInt("hcmode", 1) != 0;
   demandeNuit = (hcUneFois && nuit > 0);
   nuitCommencee = (nuit == 2);
+  hcDebranche = ouverte && memoire.getInt("hcduree", 0) == 1;
+  voitureVue = ouverte && memoire.getInt("nuitvu", 0) == 1;
   // Les gpio 32 et 33 servent aussi à la source UxI, à un DS18B20, à certains OLED et aux cartes avec écran ou relais
   j7Disponible = (ESP32_Type == 1 && Source != "UxI" && pTemp != 3 && LEDgroupe != 11 && LEDgroupe != 13);
   for (int i = 0; i < 2 && ouverte && j7Disponible; i++) {
@@ -251,6 +290,7 @@ void ActionBouton(int action) {
 
 void Gestion_Bouton_LED() {
   if (!j7Disponible) return;
+  ledNuit = !demandeNuit ? 0 : nuitCommencee ? 1 : 2;
   for (int i = 0; i < 2; i++) {
     BrocheJ7 &b = brochesJ7[i];
     if (EstBoutonJ7(b.fonction)) {
@@ -263,7 +303,6 @@ void Gestion_Bouton_LED() {
         ActionBouton(b.actionLong);
       }
     }
-    if (b.fonction == J7_LED_NUIT) digitalWrite(b.gpio, demandeNuit);
     if (b.fonction == J7_LED_CHARGE) digitalWrite(b.gpio, RelaisChargeOn);
     if (b.fonction == J7_LED_BRANCHEE) digitalWrite(b.gpio, state == 'B' || state == 'C');
     if (b.fonction == J7_LED_ERREUR) digitalWrite(b.gpio, state == 'F');
@@ -274,6 +313,7 @@ void Gestion_Bouton_LED() {
 String JsonJ7() {
   String json = "\"demandeNuit\":" + String(demandeNuit ? 1 : 0)
                 + ",\"modeHC\":" + String(hcUneFois ? 1 : 0)
+                + ",\"hcDuree\":" + String(hcDebranche ? 1 : 0)
                 + ",\"nuitEnCours\":" + String(nuitActive ? 1 : 0)
                 + ",\"plageNuit\":" + String(plageNuit ? 1 : 0)
                 + ",\"J7_max\":" + String(J7_FONCTION_MAX);
@@ -289,7 +329,13 @@ String JsonJ7() {
 
 // /setNuit?on=1 ou /setNuit?on=0 : demande ou annule « HC une fois ». Sans argument : lecture
 // /setNuit?mode=0 : HC/HP standard, /setNuit?mode=1 : HC une fois. Gardé en mémoire
+// /setNuit?duree=0 : demande valable une seule plage, /setNuit?duree=1 : jusqu'au débranchement. Gardé en mémoire
 void handleSetNuit() {
+  String d = server.arg("duree");
+  if (server.hasArg("duree") && d != "0" && d != "1") {
+    server.send(400, "text/plain", "Refus : duree 0 (une seule plage) ou 1 (jusqu'au débranchement)");
+    return;
+  }
   if (server.hasArg("mode")) {
     String m = server.arg("mode");
     if (m != "0" && m != "1") {
@@ -306,6 +352,13 @@ void handleSetNuit() {
       nuitActive = false;
       hcUneFois = uneFois;
     }
+  }
+  if (server.hasArg("duree") && (d == "1") != hcDebranche) {
+    if (!EcritJ7("hcduree", d.toInt())) {
+      server.send(500, "text/plain", "Erreur : réglage non enregistré");
+      return;
+    }
+    hcDebranche = (d == "1");
   }
   if (server.hasArg("on")) SetDemandeNuit(server.arg("on").toInt() == 1);
   server.send(200, "application/json", "{" + JsonJ7() + "}");

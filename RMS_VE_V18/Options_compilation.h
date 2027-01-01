@@ -63,6 +63,16 @@
 #error "Options_compilation.h : l'ecran tactile utilise le gpio 13, qui commande le relais de charge. Laisser OPT_ECRAN_LCD a 0"
 #endif
 
+// GB05 Nom du fichier .bin du dépôt fait avec les mêmes options, pour la page de mise à jour. Vide si aucun
+#define NB_AUTRES_SOURCES (OPT_SRC_SHELLYEM + OPT_SRC_LINKY + OPT_SRC_ENPHASE + OPT_SRC_UXI + OPT_SRC_UXIX2 + OPT_SRC_UXIX3 + OPT_SRC_SMARTG + OPT_SRC_HOMEW + OPT_SRC_EXT + OPT_SRC_MQTT)
+#if OPT_SRC_SHELLYPRO && OPT_ECRAN_OLED && !OPT_ECRAN_LCD && OPT_TERMINAL && !OPT_OTA_IDE && NB_AUTRES_SOURCES == 10
+#define OPT_VARIANTE "total"
+#elif OPT_SRC_SHELLYPRO && OPT_ECRAN_OLED && !OPT_ECRAN_LCD && OPT_TERMINAL && !OPT_OTA_IDE && NB_AUTRES_SOURCES == 0
+#define OPT_VARIANTE "ShellyPro_OLED"
+#else
+#define OPT_VARIANTE ""
+#endif
+
 // Liste des sources absentes, transmise à la page Paramètres
 #if OPT_SRC_SHELLYPRO
 #define ABS_1 ""

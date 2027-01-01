@@ -59,11 +59,13 @@ Câblez d'abord, puis choisissez la fonction dans **Paramètres > Borne VE** et 
 |---|---|
 | 0 | Rien |
 | 1 | Bouton tactile TTP223 |
-| 2 | LED : HC une fois demandé |
+| 2 | LED HC : clignote quand HC une fois est demandé et attend la plage, fixe pendant toute la plage, éteinte sans demande |
 | 3 | LED : voiture en charge |
 | 4 | LED : voiture branchée |
 | 5 | LED : erreur |
 | 6 | Bouton poussoir (contact au GND) |
+
+La LED HC clignote à partir de la version `.hc9`. Avant, elle restait fixe dès la demande.
 
 | Valeur `court` ou `long` | Action du bouton |
 |---|---|

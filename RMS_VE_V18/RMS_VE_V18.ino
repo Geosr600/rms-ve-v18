@@ -4,7 +4,7 @@
 #include "Options_compilation.h"  // GB02 choix des sources de mesure et des écrans
 #define VersionCompileMC 17 // MC pour gérer la mise à jour du fichier paramètres de la borneVE dans le fichier "parborneve.json"
 #ifndef bridage
- #define Version "18.00_station_VE_h3rv3_3.0.6.hc8" // sans option bridage
+ #define Version "18.00_station_VE_h3rv3_3.0.6.hc10" // sans option bridage
 #else
  #define Version "18.00_station_VE_h3rv3_3.0.6.brid" //avec ajouts bridage JCM (versions 3.0.brid)
 #endif
@@ -15,7 +15,7 @@
 #define PIN4 25          // bottom led   // HP EVSE moved from solar_charger
 #define PIN5 13          // relay
 #define HOSTNAME "RMS-ESP32-"
-#define DateVersion "30/12/2026"  // ESP_ARD MC gérer la date de version du firmware
+#define DateVersion "01/01/2027"  // ESP_ARD MC gérer la date de version du firmware
 
 /*
   PV Router / Routeur Photovoltaïque
@@ -379,7 +379,7 @@ float P_charge_max = -500.0;          // Puissance maxi (soutirée) en W à ne p
 int t_depassement = 100;              // temps autorisé de dépassement de la puissance P_charge_max (approx. s)
 unsigned long t_delay_boucle = 1000;  // délai d'attente entre le traitement de production/consommation ; 0 <= t_delay_boucle < nnnn avec nnnn en ms, (défaut = 1000 = 1s)
 float P_seuil_regul = 0.0;            // gérer un seuil auquel la régulation peut se faire, pour laisser de la production par exemple pour charger une batterie
-bool demandeNuit = false;             // GB01 charge de nuit demandée par le bouton ou par Home Assistant (/setNuit), valable une seule nuit
+bool demandeNuit = false;             // GB01 charge de nuit demandée par le bouton ou par Home Assistant (/setNuit), valable une plage ou jusqu'au débranchement
 bool RelaisChargeOn = false;          // Etat du relais de charge false = Off, true = On pour affichage dans l'écran
 float duty1 = 100.0;                  // HP EVSE, moved declaration
 unsigned long timer_depassement;      // HP EVSE running timer for t_depassement
